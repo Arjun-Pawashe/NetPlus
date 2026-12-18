@@ -50,11 +50,11 @@
         <div class="topbar-actions">
             <div class="ws-badge" id="wsStatus"><span class="ws-dot"></span><span class="ws-text">Live</span></div>
 
-            <div class="proxy-pill hide-sm" id="gatewayBox" title="Click to copy gateway proxy">
+            <div class="proxy-pill hide-sm" id="gatewayBox" title="Click to copy gateway IP">
                 <div class="proxy-icon"><i class="fa-solid fa-tower-broadcast"></i></div>
                 <div class="proxy-info">
-                    <span class="proxy-label">PROXY</span>
-                    <span class="proxy-addr">192.168.137.1:8080 <i class="fa-regular fa-copy"></i></span>
+                    <span class="proxy-label">GATEWAY</span>
+                    <span class="proxy-addr">192.168.137.1 (DNS:53) <i class="fa-regular fa-copy"></i></span>
                 </div>
             </div>
 
@@ -151,7 +151,7 @@
                 <div class="empty-state">
                     <div class="empty-icon"><i class="fa-solid fa-plug-circle-xmark"></i></div>
                     <h3>No Devices Connected</h3>
-                    <p>Connect your phone to the PC Hotspot and configure proxy <code>192.168.137.1:8080</code></p>
+                    <p>Connect your phone to the PC Hotspot and configure proxy <code>192.168.137.1 (DNS:53)</code></p>
                     <button class="btn-setup-link" onclick="document.getElementById('guideModal').classList.add('active')">
                         <i class="fa-solid fa-bolt"></i> Quick Setup Guide
                     </button>
@@ -338,7 +338,7 @@
                         </div>
                         <div class="att-kpi-val" id="valAttRadarStatus" style="font-size:20px;margin-top:6px">ACTIVE</div>
                         <div class="att-kpi-title">AUTO-DETECTION SERVICE</div>
-                        <div class="att-kpi-sub"><i class="fa-solid fa-bolt"></i> Windows ARP + Proxy Sniffer</div>
+                        <div class="att-kpi-sub"><i class="fa-solid fa-bolt"></i> Windows ARP + Npcap/DNS Sniffer</div>
                     </div>
                 </div>
 
@@ -430,7 +430,7 @@
                                 <div class="panel-icon" style="background:rgba(6,182,212,0.12);color:#06b6d4"><i class="fa-solid fa-tower-broadcast"></i></div>
                                 <div>
                                     <h4 style="font-size:14px;font-weight:700;color:var(--tx-1);margin:0">Live Device Radar</h4>
-                                    <p style="font-size:11px;color:var(--tx-3);margin:2px 0 0">Connected Wi-Fi &amp; Hotspot devices</p>
+                                    <p style="font-size:11px;color:var(--tx-3);margin:2px 0 0">Connected TL-WR740N Wi-Fi &amp; LAN devices</p>
                                 </div>
                             </div>
                             <button class="icon-btn" id="btnRefreshRadar" title="Scan network"><i class="fa-solid fa-rotate"></i></button>
@@ -454,22 +454,28 @@
                         <div class="panel-title-group">
                             <div class="panel-icon" style="background:rgba(168,85,247,.12);color:#a855f7"><i class="fa-solid fa-brain"></i></div>
                             <div>
-                                <h2>AI Traffic Anomaly Intelligence</h2>
-                                <p>Local machine learning from device network behavior · 30-day rolling baseline</p>
+                                <h2>AI Traffic &amp; ML Intelligence Engine</h2>
+                                <p>Local NumPy ML Suite · Isolation Forest · K-Means++ Clustering · Naive Bayes Domain Classifier · Ridge Forecaster</p>
                             </div>
                         </div>
                         <div class="panel-actions">
                             <span class="device-count-badge" id="aiTrainingStatus">Learning from traffic</span>
+                            <button class="ghost-btn" id="btnTrainAI" title="Retrain local ML models on latest database telemetry"><i class="fa-solid fa-microchip"></i> Retrain ML</button>
                             <button class="icon-btn" id="btnRefreshAI" title="Refresh analysis"><i class="fa-solid fa-rotate"></i></button>
                         </div>
                     </div>
+                    <div class="ai-predict-bar">
+                        <input type="text" id="aiPredictInput" placeholder="Test Live Domain ML Classifier (e.g. nordvpn.com, leetcode.com, x9k2q8z7m4p1.xyz)" autocomplete="off">
+                        <button class="solid-btn" id="btnPredictDomain" type="button"><i class="fa-solid fa-wand-magic-sparkles"></i> Classify Domain</button>
+                    </div>
+                    <div id="aiPredictResult" class="ai-predict-result" style="display:none"></div>
                     <div class="ai-analysis-content" id="aiAnalysisContent">
                         <div class="latency-loading"><i class="fa-solid fa-spinner fa-spin"></i> Analyzing network telemetry…</div>
                     </div>
                 </section>
 
                 <!-- AI Dataset Export Studio -->
-                <section class="panel">
+                <section class="panel" id="aiExportStudioPanel">
                     <div class="panel-header">
                         <div class="panel-title-group">
                             <div class="panel-icon" style="background:linear-gradient(135deg,rgba(99,102,241,.2),rgba(6,182,212,.2));color:#818cf8"><i class="fa-solid fa-database"></i></div>
@@ -800,7 +806,7 @@
             <div class="modal-top">
                 <div style="display:flex;align-items:center;gap:10px">
                     <i class="fa-solid fa-mobile-screen-button" style="color:#06b6d4;font-size:18px"></i>
-                    <h3>Mobile Phone Setup Guide</h3>
+                    <h3>TL-WR740N Router Gateway Setup Guide</h3>
                 </div>
                 <button class="close-btn" id="btnCloseGuide"><i class="fa-solid fa-xmark"></i></button>
             </div>
@@ -808,27 +814,27 @@
                 <div class="setup-step-list">
                     <div class="setup-step">
                         <div class="step-num">1</div>
-                        <div class="step-body"><h4>Enable PC Mobile Hotspot</h4>
-                        <p>Windows <strong>Settings &#8594; Network &amp; Internet &#8594; Mobile Hotspot</strong> → Turn ON.</p></div>
+                        <div class="step-body"><h4>1. Enable Windows ICS on Ethernet</h4>
+                        <p>Open <code>ncpa.cpl</code> → Wi-Fi Properties → Sharing → Share to Ethernet (<code>192.168.137.1</code>).</p></div>
                     </div>
                     <div class="setup-step">
                         <div class="step-num">2</div>
-                        <div class="step-body"><h4>Connect Phone Wi-Fi to Hotspot</h4>
-                        <p>Connect your phone's Wi-Fi to the PC Hotspot network.</p></div>
+                        <div class="step-body"><h4>2. Configure TL-WR740N in AP / Bridge Mode</h4>
+                        <p>Disable DHCP on the TL-WR740N and plug the PC Ethernet cable into a <strong>LAN</strong> port.</p></div>
                     </div>
                     <div class="setup-step featured-step">
                         <div class="step-num accent">3</div>
-                        <div class="step-body"><h4>Set Proxy on Phone (10 seconds)</h4>
-                        <p>In phone Wi-Fi settings → gear/&#x2139; → <strong>Proxy: Manual</strong>:</p>
+                        <div class="step-body"><h4>3. Zero-Proxy Automatic Monitoring</h4>
+                        <p>Students just join the TL-WR740N Wi-Fi—no manual proxy needed:</p>
                         <div class="proxy-box">
-                            <div class="proxy-row"><span>Proxy Host</span><code>192.168.137.1</code></div>
-                            <div class="proxy-row"><span>Port</span><code>8080</code></div>
+                            <div class="proxy-row"><span>Gateway / DNS</span><code>192.168.137.1</code></div>
+                            <div class="proxy-row"><span>Captive Portal</span><code>Port 80 → 5000</code></div>
                         </div></div>
                     </div>
                     <div class="setup-step">
                         <div class="step-num">4</div>
                         <div class="step-body"><h4>Browse — you're being monitored!</h4>
-                        <p>Open Chrome/Safari and visit a plain HTTP site. New devices are redirected to student registration; registered devices are checked in automatically on proxy activity.</p></div>
+                        <p>Unregistered devices are redirected to student check-in; registered devices are marked present automatically.</p></div>
                     </div>
                 </div>
             </div>

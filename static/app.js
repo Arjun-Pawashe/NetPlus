@@ -191,28 +191,159 @@ async function fetchBandwidthTrend() {
 }
 document.getElementById('btnRefreshBandwidth').addEventListener('click', fetchBandwidthTrend);
 
-/* ─── Local AI Traffic Analysis ───────────────── */
+/* ─── Local AI / ML Traffic Analysis ──────────── */
 async function fetchAIAnalysis() {
     const content = document.getElementById('aiAnalysisContent');
     try {
         const data = await fetch(`/api/ai/analysis?mode=${currentMode}`).then(r => r.json());
+        const st = data.ml_status || {};
+        const clf = st.domain_classifier || {};
+        const ifst = st.isolation_forest || {};
+        const cvPct = clf.cv_accuracy ? `${Math.round(clf.cv_accuracy * 100)}% CV` : 'Ready';
         document.getElementById('aiTrainingStatus').textContent =
-            `${Number(data.training_requests || 0).toLocaleString()} requests · ${data.devices_trained || 0} devices`;
-        const insights = (data.insights || []).map(text => `<li>${text}</li>`).join('');
+            `${Number(data.training_requests || 0).toLocaleString()} reqs · ${data.devices_trained || 0} devices · ${ifst.trees || 0} trees · ${cvPct}`;
+
+        const mlChips = `
+            <div class="ai-ml-meta-bar">
+                <span class="meta-chip"><i class="fa-solid fa-tree"></i> Isolation Forest: ${ifst.ready ? `${ifst.trees} trees (${ifst.training_windows} windows)` : 'Collecting windows'}</span>
+                <span class="meta-chip"><i class="fa-solid fa-tags"></i> Domain NB: ${clf.classes || 0} classes · ${clf.vocab_size || 0} n-grams (${cvPct})</span>
+                <span class="meta-chip"><i class="fa-solid fa-circle-nodes"></i> K-Means++: ${(data.device_clusters || []).length} profiled</span>
+                ${st.trained_at ? `<span class="meta-chip"><i class="fa-solid fa-clock"></i> Trained ${escapeHtml(st.trained_at)}</span>` : ''}
+            </div>`;
+
+        const insights = (data.insights || []).map(text => `<li>${escapeHtml(text)}</li>`).join('');
         const anomalies = data.anomalies || [];
         const rows = anomalies.length ? anomalies.map(item => `
-            <div class="ai-anomaly ${item.severity}">
-                <span class="ai-anomaly-severity">${item.severity.toUpperCase()}</span>
-                <div><strong>${item.device}</strong><small>${item.ip} · ${item.hour}</small></div>
-                <div class="ai-anomaly-count">${item.observed}<small> requests (expected ${item.expected})</small></div>
-            </div>`).join('') : '<div class="ai-no-anomalies"><i class="fa-solid fa-circle-check"></i> No unusual activity detected this hour</div>';
-        content.innerHTML = `<ul class="ai-insights">${insights}</ul><div class="ai-anomaly-list">${rows}</div>
-            <p class="ai-privacy"><i class="fa-solid fa-lock"></i> ${data.privacy}</p>`;
+            <div class="ai-anomaly ${escapeHtml(item.severity)}">
+                <span class="ai-anomaly-severity">${escapeHtml(item.severity.toUpperCase())}</span>
+                <div>
+                    <strong>${escapeHtml(item.device)}</strong>
+                    <small>${escapeHtml(item.ip)} · ${escapeHtml(item.day || '')} ${escapeHtml(item.hour)} · IF score ${item.anomaly_score ?? '—'}</small>
+                    ${item.reasons && item.reasons.length ? `<div class="ai-anomaly-reasons">${item.reasons.map(r => escapeHtml(r)).join(' · ')}</div>` : ''}
+                </div>
+                <div class="ai-anomaly-count">${item.observed}<small> reqs (exp ${item.expected})</small></div>
+            </div>`).join('') : '<div class="ai-no-anomalies"><i class="fa-solid fa-circle-check"></i> No anomalous traffic windows detected by Isolation Forest</div>';
+
+        const clusters = data.device_clusters || [];
+        const clusterHtml = clusters.length ? `
+            <div class="ai-sub-section">
+                <h4><i class="fa-solid fa-circle-nodes"></i> K-Means++ Device Behavioral Profiles</h4>
+                <div class="ai-cluster-grid">
+                    ${clusters.slice(0, 8).map(d => `
+                        <div class="ai-cluster-card risk-${d.risk_level.toLowerCase()}">
+                            <div class="ai-cluster-top">
+                                <strong>${escapeHtml(d.device)}</strong>
+                                <span class="ai-risk-pill ${d.risk_level.toLowerCase()}">Risk ${d.risk_score}/100</span>
+                            </div>
+                            <div class="ai-cluster-persona">${escapeHtml(d.persona)} · <small>${escapeHtml(d.ip)}</small></div>
+                            <div class="ai-cluster-stats">
+                                <span>Acad ${d.academic_pct}%</span>
+                                <span>Social ${d.entertainment_pct}%</span>
+                                <span>Game ${d.gaming_pct}%</span>
+                                <span>${d.mb_used} MB</span>
+                            </div>
+                        </div>`).join('')}
+                </div>
+            </div>` : '';
+
+        const forecast = data.bandwidth_forecast || [];
+        const forecastHtml = forecast.length ? `
+            <div class="ai-sub-section">
+                <h4><i class="fa-solid fa-chart-line"></i> Next 6-Hour Traffic Forecast (Cyclical Ridge Regression)</h4>
+                <div class="ai-forecast-row">
+                    ${forecast.map(f => `
+                        <div class="ai-forecast-pill">
+                            <span class="ai-fc-hr">${escapeHtml(f.hour)}</span>
+                            <strong>${f.predicted_requests} req</strong>
+                            <small>${f.predicted_mb} MB</small>
+                        </div>`).join('')}
+                </div>
+            </div>` : '';
+
+        const susp = data.suspicious_domains || [];
+        const suspHtml = susp.length ? `
+            <div class="ai-sub-section">
+                <h4><i class="fa-solid fa-shield-virus"></i> ML-Flagged Suspicious Domains</h4>
+                <div class="ai-anomaly-list">
+                    ${susp.slice(0, 5).map(s => `
+                        <div class="ai-anomaly medium">
+                            <span class="ai-anomaly-severity">${Math.round(s.risk_probability * 100)}% RISK</span>
+                            <div>
+                                <strong>${escapeHtml(s.domain)}</strong>
+                                <small>${escapeHtml(s.predicted_category)} · Entropy ${s.entropy} · ${s.hits} hit(s)</small>
+                            </div>
+                            <button class="block-btn" onclick="quickBlock('${escapeHtml(s.domain)}')" title="Block domain"><i class="fa-solid fa-ban"></i></button>
+                        </div>`).join('')}
+                </div>
+            </div>` : '';
+
+        content.innerHTML = `${mlChips}<ul class="ai-insights">${insights}</ul><div class="ai-anomaly-list">${rows}</div>${clusterHtml}${forecastHtml}${suspHtml}
+            <p class="ai-privacy"><i class="fa-solid fa-lock"></i> ${escapeHtml(data.privacy || '')}</p>`;
     } catch (error) {
         content.innerHTML = '<div class="ai-no-anomalies">Analysis is temporarily unavailable.</div>';
     }
 }
 document.getElementById('btnRefreshAI').addEventListener('click', fetchAIAnalysis);
+
+const btnTrainAI = document.getElementById('btnTrainAI');
+if (btnTrainAI) {
+    btnTrainAI.addEventListener('click', async () => {
+        btnTrainAI.disabled = true;
+        btnTrainAI.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Training…';
+        try {
+            const res = await fetch(`/api/ai/train?mode=${currentMode}`, { method: 'POST' });
+            const d = await res.json();
+            if (!res.ok) throw new Error(d.detail || 'Training failed');
+            toast('ML models retrained & saved locally!', 'fa-brain', '#a855f7');
+            await fetchAIAnalysis();
+        } catch (e) {
+            toast(e.message || 'ML training failed', 'fa-circle-exclamation', '#fb7185');
+        } finally {
+            btnTrainAI.disabled = false;
+            btnTrainAI.innerHTML = '<i class="fa-solid fa-microchip"></i> Retrain ML';
+        }
+    });
+}
+
+const btnPredictDomain = document.getElementById('btnPredictDomain');
+const aiPredictInput = document.getElementById('aiPredictInput');
+const aiPredictResult = document.getElementById('aiPredictResult');
+async function runDomainPredict() {
+    if (!aiPredictInput || !aiPredictResult) return;
+    const domain = aiPredictInput.value.trim();
+    if (!domain) return;
+    btnPredictDomain.disabled = true;
+    try {
+        const res = await fetch('/api/ai/predict', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ domain })
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || 'Prediction failed');
+        const riskPct = Math.round((d.risk_probability || 0) * 100);
+        const confPct = Math.round((d.confidence || 0) * 100);
+        const badgeCls = d.is_suspicious ? 'high' : (riskPct >= 40 ? 'medium' : 'low');
+        aiPredictResult.style.display = 'block';
+        aiPredictResult.innerHTML = `
+            <div class="ai-predict-card">
+                <div>
+                    <strong>${escapeHtml(d.domain)}</strong>
+                    <span class="ai-risk-pill ${badgeCls}">${d.is_suspicious ? 'SUSPICIOUS' : 'NORMAL'} · ${riskPct}% risk</span>
+                </div>
+                <div class="ai-predict-meta">
+                    Category: <strong>${escapeHtml(d.predicted_category)}</strong> (${confPct}% conf) · Shannon Entropy: <strong>${d.entropy}</strong> bits/char
+                </div>
+                ${d.signals && d.signals.length ? `<div class="ai-anomaly-reasons">${d.signals.map(s => escapeHtml(s)).join(' · ')}</div>` : ''}
+            </div>`;
+    } catch (e) {
+        toast(e.message || 'Classification failed', 'fa-circle-exclamation', '#fb7185');
+    } finally {
+        btnPredictDomain.disabled = false;
+    }
+}
+if (btnPredictDomain) btnPredictDomain.addEventListener('click', runDomainPredict);
+if (aiPredictInput) aiPredictInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runDomainPredict(); } });
 
 /* ─── Main Tabs Navigation ───────────────────── */
 function initNavigationTabs() {
@@ -230,6 +361,7 @@ function initNavigationTabs() {
                 fetchAttendanceStats();
                 fetchConnectedDevices();
             } else if (targetId === 'tabAIExport') {
+                fetchAIAnalysis();
                 fetchExportSchema();
                 fetchExportPreview();
             }
@@ -408,7 +540,7 @@ async function fetchConnectedDevices() {
         const devs = await fetch('/api/connected-devices').then(r => r.json());
         window._radarStudents = Object.fromEntries(devs.filter(d => d.student && d.mac).map(d => [d.mac, { ...d.student, mac: d.mac }]));
         if (!devs.length) {
-            radarList.innerHTML = '<div class="loading-cell" style="padding:20px;text-align:center"><i class="fa-solid fa-signal" style="color:var(--tx-3)"></i><p style="margin-top:6px;font-size:12px;color:var(--tx-3)">No active hotspot/Wi-Fi devices detected.</p></div>';
+            radarList.innerHTML = '<div class="loading-cell" style="padding:20px;text-align:center"><i class="fa-solid fa-signal" style="color:var(--tx-3)"></i><p style="margin-top:6px;font-size:12px;color:var(--tx-3)">No active TL-WR740N Wi-Fi/LAN devices detected.</p></div>';
             return;
         }
 
@@ -793,7 +925,7 @@ async function fetchDevices() {
         }
 
         if (!devices.length) {
-            container.innerHTML = `<div class="empty-state"><div class="empty-icon"><i class="fa-solid fa-plug-circle-xmark"></i></div><h3>No Devices Connected</h3><p>Connect your phone to the PC Hotspot and configure proxy <code>192.168.137.1:8080</code></p><button class="btn-setup-link" onclick="document.getElementById('guideModal').classList.add('active')"><i class="fa-solid fa-bolt"></i> Quick Setup Guide</button></div>`;
+            container.innerHTML = `<div class="empty-state"><div class="empty-icon"><i class="fa-solid fa-plug-circle-xmark"></i></div><h3>No Devices Connected</h3><p>Connect devices to the TL-WR740N Wi-Fi (AP/Bridge mode behind Windows ICS)</p><button class="btn-setup-link" onclick="document.getElementById('guideModal').classList.add('active')"><i class="fa-solid fa-bolt"></i> Quick Setup Guide</button></div>`;
             return;
         }
 
@@ -994,7 +1126,7 @@ window.clearDeviceHistory = async function(ip, name) {
 };
 
 window.removeDevice = async function(ip, name) {
-    if (!confirm(`Remove "${name || ip}" from the dashboard?\n\nThis deletes the device, its browsing history and its quota. Student registration and attendance records are kept.\n\nIf the device browses through the proxy again it will be re-added as a new device.`)) return;
+    if (!confirm(`Remove "${name || ip}" from the dashboard?\n\nThis deletes the device, its browsing history and its quota. Student registration and attendance records are kept.\n\nIf the device generates traffic on the router network again it will be re-added as a new device.`)) return;
     try {
         const r = await fetch(`/api/devices/${encodeURIComponent(ip)}`, { method: 'DELETE' });
         const d = await r.json();
@@ -1131,11 +1263,11 @@ document.getElementById('btnDownloadReport').addEventListener('click', async ()=
 
 /* ─── CSV / AI Dataset Export ─────────────────────────── */
 document.getElementById('btnExportCSV').addEventListener('click', ()=>{
-    const aiTabBtn = document.querySelector('.tab-nav-btn[data-tab="tabAIExport"]');
+    const aiTabBtn = document.querySelector('.topbar-nav-tab[data-tab="tabAIExport"]');
     if (aiTabBtn) {
         aiTabBtn.click();
-        const exportCard = document.querySelector('.ai-export-card');
-        if (exportCard) exportCard.scrollIntoView({ behavior: 'smooth' });
+        const exportPanel = document.getElementById('aiExportStudioPanel');
+        if (exportPanel) exportPanel.scrollIntoView({ behavior: 'smooth' });
         toast('Opened AI Analytics & Dataset Export Studio', 'fa-brain', '#6366f1');
     }
 });
@@ -1155,13 +1287,13 @@ document.getElementById('btnModeClean').addEventListener('click', ()=>{
     currentMode='clean';
     document.getElementById('btnModeClean').classList.add('active');
     document.getElementById('btnModeRaw').classList.remove('active');
-    fetchStats(); fetchDevices(); fetchLogs();
+    fetchStats(); fetchDevices(); fetchLogs(); fetchBandwidthTrend(); fetchAIAnalysis();
 });
 document.getElementById('btnModeRaw').addEventListener('click', ()=>{
     currentMode='raw';
     document.getElementById('btnModeRaw').classList.add('active');
     document.getElementById('btnModeClean').classList.remove('active');
-    fetchStats(); fetchDevices(); fetchLogs();
+    fetchStats(); fetchDevices(); fetchLogs(); fetchBandwidthTrend(); fetchAIAnalysis();
 });
 
 /* ─── Date Range ─────────────────────────────── */
@@ -1176,8 +1308,8 @@ document.getElementById('btnClearDates').addEventListener('click', ()=>{
 
 /* ─── Gateway Copy ───────────────────────────── */
 document.getElementById('gatewayBox').addEventListener('click', ()=>{
-    navigator.clipboard.writeText('192.168.137.1:8080').catch(()=>{});
-    toast('Proxy address copied!','fa-copy','#06b6d4');
+    navigator.clipboard.writeText('192.168.137.1').catch(()=>{});
+    toast('Gateway IP copied!','fa-copy','#06b6d4');
 });
 
 /* ─── Modals ──────────────────────────────────── */

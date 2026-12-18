@@ -17,7 +17,7 @@
 <body>
   <main class="card">
     <h1>Student attendance check-in</h1>
-    <p class="intro">This page is shown only once per device. Register now and NetPlus will use its hotspot MAC address to recognize it and record attendance when it connects.</p>
+    <p class="intro">This page is shown only once per device. Register now and NetPlus will use its Wi-Fi/LAN MAC address to recognize it and record attendance when it connects.</p>
     <form id="registrationForm">
       <label for="prn">Student PRN</label><input id="prn" name="prn" required minlength="2" maxlength="40" autocomplete="off">
       <label for="name">Full name</label><input id="name" name="name" required minlength="2" maxlength="100" autocomplete="name">
@@ -32,7 +32,7 @@
       <button id="submitButton" type="submit">Register and mark attendance</button>
     </form>
     <div id="message" role="status" aria-live="polite"></div>
-    <p class="privacy">Your details are stored on the NetPlus gateway for attendance tracking. If the device uses a randomized MAC, keep that hotspot network's device address setting consistent.</p>
+    <p class="privacy">Your details are stored on the NetPlus gateway for attendance tracking. If the device uses a randomized MAC, keep that router Wi-Fi network's device address setting consistent.</p>
   </main>
   <script>
     const form=document.getElementById('registrationForm');

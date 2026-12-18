@@ -1085,9 +1085,148 @@ body {
     .attendance-admin-entry .block-form { grid-template-columns:1fr; }
     .attendance-kpi-grid { grid-template-columns: 1fr; }
     .ai-dataset-cards-grid { grid-template-columns: 1fr; }
+    .ai-cluster-grid { grid-template-columns: 1fr; }
+    .ai-cluster-card { min-height: 104px; }
 }
 @media (max-width: 420px) {
     .kpi-row { grid-template-columns:1fr; }
     .topbar-actions .topbar-btn:not(.btn-primary-act):not(#btnThemeToggle) { display:none; }
 }
 
+
+/* ─── Local ML Suite UI Enhancements ─── */
+.ai-predict-bar {
+    display: flex;
+    gap: 10px;
+    padding: 14px 24px 0;
+}
+.ai-predict-bar input {
+    flex: 1;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border-mid);
+    background: var(--bg-2, #0b1220);
+    color: var(--tx-1);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+}
+.ai-predict-result {
+    padding: 10px 24px 0;
+}
+.ai-predict-card {
+    padding: 12px 16px;
+    border-radius: 10px;
+    border: 1px solid rgba(168,85,247,.35);
+    background: rgba(168,85,247,.08);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+}
+.ai-predict-meta { color: var(--tx-2); font-size: 12px; }
+.ai-ml-meta-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.ai-anomaly-reasons {
+    font-size: 11px;
+    color: var(--tx-3);
+    margin-top: 3px;
+}
+.ai-sub-section {
+    margin-top: 16px;
+}
+.ai-sub-section h4 {
+    margin: 0 0 10px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--tx-2);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+.ai-cluster-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.ai-cluster-card {
+    min-width: 0;
+    min-height: 112px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border-mid);
+    background: var(--bg-card);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: 0 8px 22px rgba(0,0,0,.12);
+}
+.ai-cluster-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+}
+.ai-cluster-top strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--tx-1);
+}
+.ai-cluster-persona {
+    font-size: 12px;
+    color: #c084fc;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+.ai-cluster-persona small {
+    color: var(--tx-3);
+    font-family: var(--f-mono);
+    font-size: 10.5px;
+}
+.ai-cluster-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 12px;
+    padding-top: 7px;
+    border-top: 1px solid var(--border-dim);
+    font-size: 11px;
+    color: var(--tx-3);
+    font-family: var(--f-mono);
+}
+.ai-risk-pill {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+.ai-risk-pill.low { background: rgba(16,185,129,.15); color: #34d399; }
+.ai-risk-pill.medium { background: rgba(245,158,11,.15); color: #fbbf24; }
+.ai-risk-pill.high { background: rgba(244,63,94,.18); color: #fb7185; }
+.ai-forecast-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 8px;
+}
+.ai-forecast-pill {
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border-mid);
+    background: rgba(99,102,241,.07);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-family: 'JetBrains Mono', monospace;
+}
+.ai-fc-hr { font-size: 11px; color: var(--tx-3); }
+.ai-forecast-pill strong { font-size: 13px; color: var(--tx-1); }
+.ai-forecast-pill small { font-size: 11px; color: #38bdf8; }
