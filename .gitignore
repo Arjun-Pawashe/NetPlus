@@ -24,7 +24,3 @@ desktop.ini
 # Environment / secrets
 .env
 .env.local
-__pycache__/
-*.pyc
-network_logs.db*
-ml_model_state.json

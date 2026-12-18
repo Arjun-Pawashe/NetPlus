@@ -159,6 +159,7 @@ class SessionCreateRequest(BaseModel):
     title: Optional[str] = ""
     date: Optional[str] = None
     time: Optional[str] = None
+    department: str = ""
     year: str = ""
     division: str = ""
     batch: str = ""
@@ -514,10 +515,10 @@ def get_attendance_stats(date: Optional[str] = None, session_id: Optional[str] =
     with sqlite3.connect(DB_PATH, timeout=15.0) as conn:
         total_students = conn.execute("SELECT COUNT(*) FROM students").fetchone()[0] or 0
         if session_id and session_id not in ("all", "legacy"):
-            sess = conn.execute("SELECT year, division, batch FROM sessions WHERE id=?", (session_id,)).fetchone()
+            sess = conn.execute("SELECT department, year, division, batch FROM sessions WHERE id=?", (session_id,)).fetchone()
             if sess:
                 q, p = "SELECT COUNT(*) FROM students WHERE 1=1", []
-                for col, val in zip(("year", "division", "batch"), sess):
+                for col, val in zip(("department", "year", "division", "batch"), sess):
                     if val:
                         q += f" AND {col}=?"
                         p.append(val)
@@ -554,14 +555,14 @@ def get_attendance_stats(date: Optional[str] = None, session_id: Optional[str] =
 
 
 SESSION_TYPES = ["Lab", "Theory"]
-_SESSION_COLS = "id, session_type, title, session_date, start_time, year, division, batch, status, started_at, ended_at"
+_SESSION_COLS = "id, session_type, title, session_date, start_time, year, division, batch, status, started_at, ended_at, department"
 
 
 def _session_row_to_dict(r, present=0):
     return {
         "id": r[0], "session_type": r[1], "title": r[2], "date": r[3], "start_time": r[4],
         "year": r[5], "division": r[6], "batch": r[7], "status": r[8],
-        "started_at": r[9], "ended_at": r[10], "present_count": present,
+        "started_at": r[9], "ended_at": r[10], "present_count": present, "department": r[11],
     }
 
 
@@ -607,7 +608,10 @@ def create_session(req: SessionCreateRequest):
         raise HTTPException(400, "Use YYYY-MM-DD for the date and HH:MM for the time.")
     time_str = time_str[:5]
 
+    department = (req.department or "").strip()
     year, division, batch = (req.year or "").strip(), (req.division or "").strip(), (req.batch or "").strip()
+    if department and department not in DEPARTMENTS:
+        raise HTTPException(422, "Select a valid department.")
     if year and year not in {y["value"] for y in YEARS}:
         raise HTTPException(422, "Select a valid year.")
     if division and division not in DIVISIONS:
@@ -624,9 +628,9 @@ def create_session(req: SessionCreateRequest):
             label = f"{running[1]}{' – ' + running[2] if running[2] else ''}"
             raise HTTPException(409, f"Session #{running[0]} ({label}) is still running. End it before starting a new one.")
         cur = conn.execute(
-            "INSERT INTO sessions (session_type, title, session_date, start_time, year, division, batch, status, started_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?)",
-            (stype, title, date_str, time_str, year, division, batch, now_str),
+            "INSERT INTO sessions (session_type, title, session_date, start_time, year, division, batch, status, started_at, department) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)",
+            (stype, title, date_str, time_str, year, division, batch, now_str, department),
         )
         sid = cur.lastrowid
         r = conn.execute(f"SELECT {_SESSION_COLS} FROM sessions WHERE id=?", (sid,)).fetchone()
@@ -670,21 +674,35 @@ def manual_attendance_checkin(req: ManualCheckInRequest):
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with sqlite3.connect(DB_PATH, timeout=15.0) as conn:
         if req.session_id is not None:
-            sess = conn.execute("SELECT id, session_date, status FROM sessions WHERE id=?", (req.session_id,)).fetchone()
+            sess = conn.execute(
+                "SELECT id, session_date, status, department, year, division, batch FROM sessions WHERE id=?",
+                (req.session_id,),
+            ).fetchone()
             if not sess:
                 raise HTTPException(404, "Session not found.")
         else:
-            sess = conn.execute("SELECT id, session_date, status FROM sessions WHERE status='active' ORDER BY id DESC LIMIT 1").fetchone()
+            sess = conn.execute(
+                "SELECT id, session_date, status, department, year, division, batch FROM sessions "
+                "WHERE status='active' ORDER BY id DESC LIMIT 1"
+            ).fetchone()
             if not sess:
                 raise HTTPException(409, "No session is running. Start a session first.")
-        sid, date_str, _ = sess
+        sid, date_str, session_status, department, year, division, session_batch = sess
+        if session_status != "active":
+            raise HTTPException(409, "Attendance can only be marked in an active session.")
         stu = conn.execute(
             "SELECT mac_address, prn, name, batch, COALESCE(department,''), COALESCE(year,''), COALESCE(division,'') FROM students WHERE prn=?",
             (prn,),
         ).fetchone()
         if not stu:
             raise HTTPException(404, f"Student with PRN '{prn}' not found.")
-        mac, prn, name, batch, dept, yr, div = stu
+        mac, prn, name, student_batch, dept, yr, div = stu
+        for field, expected, actual in (
+            ("department", department, dept), ("year", year, yr),
+            ("division", division, div), ("batch", session_batch, student_batch),
+        ):
+            if expected and actual != expected:
+                raise HTTPException(422, f"Student '{prn}' is not in this session's {field}.")
         conn.execute(
             """
             INSERT INTO attendance
@@ -695,7 +713,7 @@ def manual_attendance_checkin(req: ManualCheckInRequest):
                 last_seen = excluded.last_seen,
                 connection_count = attendance.connection_count + 1
             """,
-            (mac, prn, name, batch, dept, yr, div, date_str, now_str, now_str, status, sid),
+            (mac, prn, name, student_batch, dept, yr, div, date_str, now_str, now_str, status, sid),
         )
     return {"status": "ok", "message": f"Attendance marked for {name} ({prn}) in session #{sid} as {status}."}
 
@@ -745,12 +763,23 @@ def get_connected_devices():
 
 
 @app.get("/api/students")
-def get_students():
+def get_students(
+    department: Optional[str] = None,
+    year: Optional[str] = None,
+    division: Optional[str] = None,
+    batch: Optional[str] = None,
+):
     with sqlite3.connect(DB_PATH, timeout=15.0) as conn:
-        rows = conn.execute(
+        query = (
             "SELECT prn, name, batch, mac_address, registered_at, COALESCE(department,''), COALESCE(year,''), COALESCE(division,'') "
-            "FROM students ORDER BY name COLLATE NOCASE"
-        ).fetchall()
+            "FROM students WHERE 1=1"
+        )
+        params = []
+        for column, value in (("department", department), ("year", year), ("division", division), ("batch", batch)):
+            if value:
+                query += f" AND {column}=?"
+                params.append(value)
+        rows = conn.execute(query + " ORDER BY name COLLATE NOCASE", params).fetchall()
     return [
         {"prn": r[0], "name": r[1], "batch": r[2], "mac_address": r[3], "registered_at": r[4],
          "department": r[5], "year": r[6], "division": r[7]}

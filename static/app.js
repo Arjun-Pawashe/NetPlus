@@ -407,20 +407,180 @@ function refreshFilterBatches() {
     fillSelect(document.getElementById('attendanceBatchFilter'), batchesForYear(year), { value: 'All', label: 'All Batches' });
 }
 
+let activeAttendanceSession = null;
+
 async function loadAcademicOptions() {
     try {
-        ACADEMIC = await fetch('/api/academic/options').then(r => r.json());
+        const response = await fetch('/api/academic/options');
+        const options = await response.json();
+        if (!response.ok) throw new Error(options.detail || 'Could not load academic options.');
+        ACADEMIC = options;
         fillSelect(document.getElementById('regDepartment'), ACADEMIC.departments, { value: '', label: 'Select department' });
         fillSelect(document.getElementById('regYear'), ACADEMIC.years, { value: '', label: 'Select year' });
         fillSelect(document.getElementById('regDivision'), ACADEMIC.divisions, { value: '', label: 'Select div' });
         fillSelect(document.getElementById('attendanceDeptFilter'), ACADEMIC.departments, { value: 'All', label: 'All Departments' });
         fillSelect(document.getElementById('attendanceYearFilter'), ACADEMIC.years.map(y => ({ value: y.value, label: y.value })), { value: 'All', label: 'All Years' });
         fillSelect(document.getElementById('attendanceDivFilter'), ACADEMIC.divisions, { value: 'All', label: 'All Divs' });
+        fillSelect(document.getElementById('attendanceSessionDepartment'), ACADEMIC.departments, { value: '', label: 'All branches' });
+        fillSelect(document.getElementById('attendanceSessionYear'), ACADEMIC.years, { value: '', label: 'Select year' });
+        fillSelect(document.getElementById('attendanceSessionDivision'), ACADEMIC.divisions, { value: '', label: 'All divisions' });
         refreshModalBatches();
         refreshFilterBatches();
     } catch (e) {
         toast('Could not load department / year options', 'fa-circle-exclamation', '#fb7185');
     }
+}
+
+function refreshAttendanceSessionBatches() {
+    const year = document.getElementById('attendanceSessionYear')?.value;
+    fillSelect(document.getElementById('attendanceSessionBatch'), year ? (ACADEMIC.batches[year] || []) : [], { value: '', label: year ? 'All batches' : 'Select year first' });
+}
+
+async function loadAttendanceSessionRoster() {
+    const roster = document.getElementById('attendanceSessionRoster');
+    if (!roster) return;
+    if (!activeAttendanceSession) {
+        roster.innerHTML = '<div class="loading-cell">Start a session to load its class roster.</div>';
+        return;
+    }
+
+    const session = activeAttendanceSession;
+    const params = new URLSearchParams();
+    ['department', 'year', 'division', 'batch'].forEach(key => {
+        if (session[key]) params.set(key, session[key]);
+    });
+    roster.innerHTML = '<div class="loading-cell">Loading class roster…</div>';
+    try {
+        const [studentsResponse, attendanceResponse] = await Promise.all([
+            fetch(`/api/students?${params}`),
+            fetch(`/api/attendance?session_id=${encodeURIComponent(session.id)}`)
+        ]);
+        const students = await studentsResponse.json();
+        const attendance = await attendanceResponse.json();
+        if (!studentsResponse.ok) throw new Error(students.detail || 'Could not load students.');
+        if (!attendanceResponse.ok) throw new Error(attendance.detail || 'Could not load session attendance.');
+
+        const marked = new Set(attendance.map(row => row.prn));
+        if (!students.length) {
+            roster.innerHTML = '<div class="loading-cell">No registered students match this branch, year, class, and batch.</div>';
+            return;
+        }
+        roster.innerHTML = `<div class="attendance-roster-summary">${students.length} student${students.length === 1 ? '' : 's'} in class · ${marked.size} marked present</div>` +
+            '<div class="attendance-roster-list">' + students.map(student => {
+                const isMarked = marked.has(student.prn);
+                return `<div class="attendance-roster-item">
+                    <div><strong>${escapeHtml(student.name)}</strong><span>${escapeHtml(student.prn)} · ${escapeHtml(student.batch)}</span></div>
+                    ${isMarked
+                        ? '<span class="attendance-marked"><i class="fa-solid fa-check"></i> Present</span>'
+                        : `<button class="outline-btn attendance-mark-button" type="button" data-prn="${escapeHtml(student.prn)}"><i class="fa-solid fa-user-check"></i> Mark present</button>`}
+                </div>`;
+            }).join('') + '</div>';
+    } catch (error) {
+        roster.innerHTML = `<div class="loading-cell">${escapeHtml(error.message || 'Could not load class roster.')}</div>`;
+    }
+}
+
+async function loadActiveAttendanceSession() {
+    const status = document.getElementById('attendanceSessionStatus');
+    if (!status) return;
+    try {
+        const response = await fetch('/api/attendance/sessions/active');
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.detail || 'Could not check the active session.');
+        const nextSession = result.active;
+        const previousId = activeAttendanceSession?.id;
+        activeAttendanceSession = nextSession;
+        const startButton = document.getElementById('attendanceSessionStart');
+        if (nextSession) {
+            const scope = [nextSession.department, nextSession.year, nextSession.division, nextSession.batch].filter(Boolean).join(' · ');
+            status.innerHTML = `<span class="session-live-dot"></span><strong>${escapeHtml(nextSession.session_type)} session${nextSession.title ? `: ${escapeHtml(nextSession.title)}` : ''}</strong> · ${escapeHtml(scope)} <button class="outline-btn attendance-session-end" type="button" id="attendanceSessionEnd"><i class="fa-solid fa-stop"></i> End session</button>`;
+            if (startButton) startButton.disabled = true;
+        } else {
+            status.innerHTML = '<span class="session-idle-dot"></span>No active session. Choose a class and start one.';
+            if (startButton) startButton.disabled = false;
+        }
+        if (previousId !== (nextSession?.id || null)) {
+            fetchAttendance();
+            fetchAttendanceStats();
+        }
+        await loadAttendanceSessionRoster();
+    } catch (error) {
+        status.textContent = error.message || 'Could not check the active session.';
+    }
+}
+
+function initAttendanceSessionControls() {
+    const form = document.getElementById('attendanceSessionForm');
+    const year = document.getElementById('attendanceSessionYear');
+    const status = document.getElementById('attendanceSessionStatus');
+    const roster = document.getElementById('attendanceSessionRoster');
+    if (!form) return;
+
+    if (year) year.addEventListener('change', refreshAttendanceSessionBatches);
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = document.getElementById('attendanceSessionStart');
+        button.disabled = true;
+        try {
+            const response = await fetch('/api/attendance/sessions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    session_type: document.getElementById('attendanceSessionType').value,
+                    title: document.getElementById('attendanceSessionTitle').value.trim(),
+                    department: document.getElementById('attendanceSessionDepartment').value,
+                    year: year.value,
+                    division: document.getElementById('attendanceSessionDivision').value,
+                    batch: document.getElementById('attendanceSessionBatch').value
+                })
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.detail || 'Could not start the session.');
+            activeAttendanceSession = result.session;
+            toast(result.message, 'fa-play', '#10b981');
+            await loadActiveAttendanceSession();
+        } catch (error) {
+            toast(error.message || 'Could not start the session.', 'fa-circle-exclamation', '#fb7185');
+            button.disabled = false;
+        }
+    });
+
+    if (status) status.addEventListener('click', async event => {
+        if (!event.target.closest('#attendanceSessionEnd') || !activeAttendanceSession) return;
+        if (!confirm('End this attendance session? Devices will no longer be able to check in to it.')) return;
+        const sessionId = activeAttendanceSession.id;
+        try {
+            const response = await fetch(`/api/attendance/sessions/${sessionId}/end`, { method: 'POST' });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.detail || 'Could not end the session.');
+            toast(result.message, 'fa-stop', '#f59e0b');
+            await loadActiveAttendanceSession();
+        } catch (error) {
+            toast(error.message || 'Could not end the session.', 'fa-circle-exclamation', '#fb7185');
+        }
+    });
+
+    if (roster) roster.addEventListener('click', async event => {
+        const button = event.target.closest('.attendance-mark-button');
+        if (!button || !activeAttendanceSession) return;
+        button.disabled = true;
+        try {
+            const response = await fetch('/api/attendance/checkin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ prn: button.dataset.prn, session_id: activeAttendanceSession.id })
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.detail || 'Could not mark attendance.');
+            toast(result.message, 'fa-user-check', '#10b981');
+            await loadActiveAttendanceSession();
+            fetchAttendance();
+            fetchAttendanceStats();
+        } catch (error) {
+            button.disabled = false;
+            toast(error.message || 'Could not mark attendance.', 'fa-circle-exclamation', '#fb7185');
+        }
+    });
 }
 
 /* ─── Smart Attendance System ────────────────── */
@@ -445,6 +605,7 @@ async function fetchAttendance() {
         if (deptF !== 'All') url += `&department=${encodeURIComponent(deptF)}`;
         if (divF !== 'All') url += `&division=${encodeURIComponent(divF)}`;
         if (search) url += `&search=${encodeURIComponent(search)}`;
+        if (activeAttendanceSession) url += `&session_id=${encodeURIComponent(activeAttendanceSession.id)}`;
 
         const rows = await fetch(url).then(r => r.json());
         window._attendanceRows = Object.fromEntries(rows.map(r => [r.id, r]));
@@ -498,7 +659,8 @@ async function fetchAttendanceStats() {
     const dateInput = document.getElementById('attendanceDate');
     const date = dateInput ? dateInput.value : '';
     try {
-        const stats = await fetch(`/api/attendance/stats?date=${encodeURIComponent(date)}`).then(r => r.json());
+        const sessionParam = activeAttendanceSession ? `&session_id=${encodeURIComponent(activeAttendanceSession.id)}` : '';
+        const stats = await fetch(`/api/attendance/stats?date=${encodeURIComponent(date)}${sessionParam}`).then(r => r.json());
         
         const elReg = document.getElementById('valAttRegistered');
         const elPres = document.getElementById('valAttPresent');
@@ -1523,6 +1685,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
     initCharts();
     initNavigationTabs();
     initStudentModal();
+    initAttendanceSessionControls();
     initAIExportStudio();
     requestNotificationPerm();
     fetchStats();
@@ -1536,7 +1699,8 @@ document.addEventListener('DOMContentLoaded', ()=>{
     if (attendanceDate) {
         attendanceDate.value = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
     }
-    loadAcademicOptions();
+    loadAcademicOptions().then(refreshAttendanceSessionBatches);
+    loadActiveAttendanceSession();
     fetchAttendance();
     fetchAttendanceStats();
     fetchConnectedDevices();
@@ -1547,6 +1711,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
     setInterval(()=>{ fetchStats(); fetchDevices(); }, 4000);
     setInterval(fetchConnectedDevices, 7000);
     setInterval(fetchAttendanceStats, 10000);
+    setInterval(loadActiveAttendanceSession, 10000);
     setInterval(fetchAttendance, 30000);
     setInterval(fetchAIAnalysis, 30000);
     setInterval(fetchBandwidthTrend, 60000);

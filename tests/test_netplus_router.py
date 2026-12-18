@@ -277,9 +277,13 @@ class NetPlusRouterTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/stats").status_code, 200)
 
         # Session + Student + Attendance
-        s_resp = self.client.post("/api/attendance/sessions", json={"session_type": "Lab", "title": "CN Lab", "year": "TE", "division": "A", "batch": "TE-B1"})
+        s_resp = self.client.post("/api/attendance/sessions", json={
+            "session_type": "Lab", "title": "CN Lab", "department": "Computer Engineering",
+            "year": "TE", "division": "A", "batch": "TE-B1"
+        })
         self.assertEqual(s_resp.status_code, 200)
         sid = s_resp.json()["session"]["id"]
+        self.assertEqual(s_resp.json()["session"]["department"], "Computer Engineering")
 
         stu_resp = self.client.post("/api/students", json={
             "mac_address": "aa:bb:cc:11:22:33",
@@ -291,11 +295,45 @@ class NetPlusRouterTests(unittest.TestCase):
             "batch": "TE-B1",
         })
         self.assertEqual(stu_resp.status_code, 200)
+        other_stu = self.client.post("/api/students", json={
+            "mac_address": "aa:bb:cc:11:22:34",
+            "prn": "PRN2026002",
+            "name": "Mira Shah",
+            "department": "Software Engineering",
+            "year": "TE",
+            "division": "A",
+            "batch": "TE-B1",
+        })
+        self.assertEqual(other_stu.status_code, 200)
+        class_students = self.client.get(
+            "/api/students?department=Computer%20Engineering&year=TE&division=A&batch=TE-B1"
+        ).json()
+        self.assertEqual([student["prn"] for student in class_students], ["PRN2026001"])
+        self.assertEqual(self.client.post(
+            "/api/attendance/checkin", json={"prn": "PRN2026002", "session_id": sid}
+        ).status_code, 422)
+        self.assertEqual(self.client.post(
+            "/api/attendance/checkin", json={"prn": "PRN2026001", "session_id": sid}
+        ).status_code, 200)
         att = self.client.get(f"/api/attendance?session_id={sid}").json()
         self.assertEqual(len(att), 1)
         self.assertEqual(att[0]["prn"], "PRN2026001")
-        self.assertEqual(self.client.get(f"/api/attendance/stats?session_id={sid}").status_code, 200)
+        stats = self.client.get(f"/api/attendance/stats?session_id={sid}").json()
+        self.assertEqual(stats["total_registered"], 1)
         self.assertEqual(self.client.post(f"/api/attendance/sessions/{sid}/end").status_code, 200)
+
+        all_scope = self.client.post("/api/attendance/sessions", json={
+            "session_type": "Lab", "title": "All TE classes", "year": "TE"
+        })
+        self.assertEqual(all_scope.status_code, 200)
+        all_scope_id = all_scope.json()["session"]["id"]
+        all_te_students = self.client.get("/api/students?year=TE").json()
+        self.assertEqual(len(all_te_students), 2)
+        for student in all_te_students:
+            self.assertEqual(self.client.post(
+                "/api/attendance/checkin", json={"prn": student["prn"], "session_id": all_scope_id}
+            ).status_code, 200)
+        self.assertEqual(self.client.post(f"/api/attendance/sessions/{all_scope_id}/end").status_code, 200)
 
         # Exports (all 4 types + invalid type 400)
         self.assertEqual(self.client.get("/api/export/schema").status_code, 200)

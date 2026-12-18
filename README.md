@@ -60,6 +60,9 @@ Internet Uplink (Wi-Fi / Modem)
 - `GET /api/router/status` — Live status of DNS sinkhole, Npcap sniffer, captive HTTP redirector, Windows Firewall enforcer, and optional TL-WR740N poller.
 - `POST /api/router/config` — Configure/test the TL-WR740N web-UI poller at runtime.
 - `GET /api/quota/enforced` — List IPs currently blocked by OS-level Windows Firewall quota rules.
+- Attendance: use the **Class session** panel in the dashboard to start a Lab or Theory session for a branch, year, division, and optional batch. Mark students from its roster or let registered devices check in automatically, then end the session when class is over.
+- `POST /api/attendance/sessions` — Start a class attendance session; include `department`, `year`, `division`, and optional `batch` to scope attendance.
+- `POST /api/attendance/checkin` — Manually mark a registered student present in an active session with their `prn` and `session_id`.
 
 - `GET /api/ai/analysis` — Full local ML analysis (Isolation Forest anomalies, K-Means++ device behavioral profiles, suspicious domains, 6-hour Ridge bandwidth forecast).
 - `POST /api/ai/train` — Retrain and persist local ML models (`ml_model_state.json`) on the latest SQLite logs.

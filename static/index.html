@@ -10,7 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/style.css?v=attendance-session-20261218">
 </head>
 <body>
     <canvas id="bgCanvas" class="bg-canvas"></canvas>
@@ -23,7 +23,7 @@
                 <span class="logo-ring"></span>
             </div>
             <div class="brand-text">
-                <div class="brand-name">NETPULSE <span class="brand-chip">v4.0</span></div>
+                <div class="brand-name">NETPLUS <span class="brand-chip">v4.0</span></div>
                 <div class="brand-sub">Campus Lab Network Intelligence &bull; Live Telemetry</div>
             </div>
         </div>
@@ -318,7 +318,7 @@
                         </div>
                         <div class="att-kpi-val" id="valAttPresent">0</div>
                         <div class="att-kpi-title">PRESENT TODAY</div>
-                        <div class="att-kpi-sub"><i class="fa-solid fa-calendar-check"></i> Auto-marked upon connect</div>
+                        <div class="att-kpi-sub"><i class="fa-solid fa-calendar-check"></i> Session-scoped check-ins</div>
                     </div>
 
                     <div class="att-kpi-card" style="border-top: 3px solid #06b6d4;">
@@ -341,6 +341,51 @@
                         <div class="att-kpi-sub"><i class="fa-solid fa-bolt"></i> Windows ARP + Npcap/DNS Sniffer</div>
                     </div>
                 </div>
+
+                <section class="attendance-session-panel">
+                    <div class="attendance-session-heading">
+                        <div>
+                            <h3><i class="fa-solid fa-play"></i> Class session</h3>
+                            <p>Start a lab or theory session for a year, optionally narrowed by branch, division, or batch. Mark students manually or let registered devices check in automatically.</p>
+                        </div>
+                        <div id="attendanceSessionStatus" class="attendance-session-status" aria-live="polite">Checking for an active session…</div>
+                    </div>
+                    <form id="attendanceSessionForm" class="attendance-session-form">
+                        <label>Session type
+                            <select id="attendanceSessionType" class="filter-select" required>
+                                <option value="Lab">Lab</option>
+                                <option value="Theory">Theory</option>
+                            </select>
+                        </label>
+                        <label>Session title
+                            <input id="attendanceSessionTitle" class="text-input" maxlength="100" placeholder="e.g. Computer Networks Lab">
+                        </label>
+                        <label>Branch / department
+                            <select id="attendanceSessionDepartment" class="filter-select">
+                                <option value="">All branches</option>
+                            </select>
+                        </label>
+                        <label>Year
+                            <select id="attendanceSessionYear" class="filter-select" required>
+                                <option value="">Select year</option>
+                            </select>
+                        </label>
+                        <label>Class / division
+                            <select id="attendanceSessionDivision" class="filter-select">
+                                <option value="">All divisions</option>
+                            </select>
+                        </label>
+                        <label>Batch (optional)
+                            <select id="attendanceSessionBatch" class="filter-select">
+                                <option value="">All batches</option>
+                            </select>
+                        </label>
+                        <button class="solid-btn" id="attendanceSessionStart" type="submit"><i class="fa-solid fa-play"></i> Start session</button>
+                    </form>
+                    <div id="attendanceSessionRoster" class="attendance-session-roster">
+                        <div class="loading-cell">Start a session to load its class roster.</div>
+                    </div>
+                </section>
 
                 <!-- Attendance Toolbar & Controls -->
                 <div class="attendance-toolbar">
@@ -392,7 +437,7 @@
                                 <div class="panel-icon" style="background:rgba(16,185,129,0.12);color:#10b981"><i class="fa-solid fa-clipboard-user"></i></div>
                                 <div>
                                     <h3 style="font-size:16px;font-weight:700;color:var(--tx-1);margin:0">Daily Attendance Ledger</h3>
-                                    <p style="font-size:12px;color:var(--tx-3);margin:2px 0 0">Verified check-ins by recognized device connection</p>
+                                    <p style="font-size:12px;color:var(--tx-3);margin:2px 0 0">Manual and recognized-device check-ins by session</p>
                                 </div>
                             </div>
                             <span class="device-count-badge" id="attendanceCount">0 Present</span>
@@ -922,6 +967,6 @@
     </div>
 
     <div id="toastContainer" class="toast-container"></div>
-    <script src="/static/app.js"></script>
+    <script src="/static/app.js?v=attendance-session-20261218-2"></script>
 </body>
 </html>

@@ -880,6 +880,44 @@ body {
 .attendance-actions {
     display: flex; align-items: center; gap: 10px;
 }
+.attendance-session-panel {
+    background:var(--card-bg); border:1px solid var(--border-dim);
+    border-radius:var(--r-md); padding:18px 20px;
+}
+.attendance-session-heading {
+    display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap;
+}
+.attendance-session-heading h3 { margin:0; color:var(--tx-1); font-size:15px; }
+.attendance-session-heading h3 i { color:var(--cyan); margin-right:6px; }
+.attendance-session-heading p { margin:5px 0 0; color:var(--tx-3); font-size:11px; line-height:1.5; }
+.attendance-session-status {
+    display:flex; align-items:center; gap:7px; flex-wrap:wrap;
+    color:var(--tx-2); font-size:11px;
+}
+.session-live-dot,.session-idle-dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+.session-live-dot { background:#10b981; box-shadow:0 0 9px #10b981; }
+.session-idle-dot { background:#94a3b8; }
+.attendance-session-form {
+    display:grid; grid-template-columns:repeat(7,minmax(110px,1fr)); gap:10px; align-items:end;
+    margin-top:15px; padding-bottom:15px; border-bottom:1px solid var(--border-dim);
+}
+.attendance-session-form label { display:flex; flex-direction:column; gap:5px; color:var(--tx-3); font-size:10px; font-weight:700; }
+.attendance-session-form .filter-select,.attendance-session-form .text-input { width:100%; min-width:0; height:36px; }
+.attendance-session-form .solid-btn { justify-content:center; min-height:36px; white-space:nowrap; }
+.attendance-session-form .solid-btn:disabled { opacity:.55; cursor:not-allowed; }
+.attendance-session-end { margin-left:6px; padding:5px 9px; font-size:10px; }
+.attendance-session-roster { padding-top:12px; }
+.attendance-roster-summary { color:var(--tx-3); font-size:11px; margin:0 0 8px; }
+.attendance-roster-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.attendance-roster-item {
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    border:1px solid var(--border-dim); border-radius:var(--r-sm); padding:9px 11px;
+}
+.attendance-roster-item > div { min-width:0; display:flex; flex-direction:column; gap:3px; }
+.attendance-roster-item strong { color:var(--tx-1); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.attendance-roster-item span { color:var(--tx-3); font-size:10px; }
+.attendance-roster-item .attendance-mark-button { flex:none; padding:6px 9px; font-size:10px; }
+.attendance-marked { color:#34d399 !important; white-space:nowrap; }
 
 /* Attendance Split Layout */
 .attendance-split-grid {
@@ -1062,6 +1100,7 @@ body {
     .kpi-row { grid-template-columns:repeat(2,1fr); }
     .two-col-row { grid-template-columns:1fr; }
     .attendance-admin-entry .block-form { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .attendance-session-form { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
 @media (max-width: 860px) {
     .charts-triptych { grid-template-columns:1fr; }
@@ -1083,6 +1122,8 @@ body {
     .modal-stats-row { grid-template-columns:1fr 1fr; }
     .attendance-admin-entry { padding:14px; }
     .attendance-admin-entry .block-form { grid-template-columns:1fr; }
+    .attendance-session-form { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .attendance-roster-list { grid-template-columns:1fr; }
     .attendance-kpi-grid { grid-template-columns: 1fr; }
     .ai-dataset-cards-grid { grid-template-columns: 1fr; }
     .ai-cluster-grid { grid-template-columns: 1fr; }

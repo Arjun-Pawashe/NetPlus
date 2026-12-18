@@ -595,19 +595,19 @@ class NetworkGatewayEngine:
         try:
             with sqlite3.connect(DB_PATH, timeout=15.0) as conn:
                 row = conn.execute(
-                    "SELECT id, session_type, title, session_date, year, division, batch "
+                    "SELECT id, session_type, title, session_date, year, division, batch, department "
                     "FROM sessions WHERE status='active' ORDER BY id DESC LIMIT 1"
                 ).fetchone()
             if not row:
                 return None
             return {"id": row[0], "session_type": row[1], "title": row[2], "session_date": row[3],
-                    "year": row[4], "division": row[5], "batch": row[6]}
+                    "year": row[4], "division": row[5], "batch": row[6], "department": row[7]}
         except sqlite3.Error:
             return None
 
     @staticmethod
     def student_in_session(student, session):
-        for key in ("year", "division", "batch"):
+        for key in ("department", "year", "division", "batch"):
             wanted = session.get(key, "") or ""
             if wanted and (student.get(key, "") or "") != wanted:
                 return False

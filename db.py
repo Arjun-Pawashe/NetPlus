@@ -150,6 +150,7 @@ def init_db():
             year TEXT NOT NULL DEFAULT '',
             division TEXT NOT NULL DEFAULT '',
             batch TEXT NOT NULL DEFAULT '',
+            department TEXT NOT NULL DEFAULT '',
             status TEXT NOT NULL DEFAULT 'active',
             started_at TEXT NOT NULL,
             ended_at TEXT
@@ -179,6 +180,7 @@ def init_db():
         "ALTER TABLE devices ADD COLUMN name_source TEXT DEFAULT ''",
         "ALTER TABLE attendance ADD COLUMN ip_address TEXT DEFAULT ''",
         "ALTER TABLE attendance ADD COLUMN status TEXT DEFAULT 'Present'",
+        "ALTER TABLE sessions ADD COLUMN department TEXT NOT NULL DEFAULT ''",
     ):
         try:
             cursor.execute(stmt)
